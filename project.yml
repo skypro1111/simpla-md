@@ -1,0 +1,132 @@
+name: SimplaMD
+options:
+  bundleIdPrefix: app.simpla
+  deploymentTarget: { macOS: "14.0" }
+packages:
+  cmark:
+    url: https://github.com/swiftlang/swift-cmark
+    revision: 437611671145d47e6d9679761b8a5987766f4ae5
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    # Ad-hoc by default; the scripts pass a real identity when there is one.
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  SimplaMD:
+    type: application
+    platform: macOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_NAME: Simpla MD
+        PRODUCT_MODULE_NAME: SimplaMD
+        PRODUCT_BUNDLE_IDENTIFIER: app.simpla.md
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: uk
+        LSApplicationCategoryType: public.app-category.productivity
+        NSPrincipalClass: NSApplication
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Markdown
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Default
+            LSItemContentTypes: [net.daringfireball.markdown, net.ia.markdown, public.markdown]
+            NSDocumentClass: $(PRODUCT_MODULE_NAME).MarkdownDocument
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [md, markdown, mdown, mkd, mkdn, mdwn]
+              public.mime-type: [text/markdown]
+          # macOS does not know .jsonl; as a kind of JSON it gets the same apps and preview as .json.
+          - UTTypeIdentifier: org.jsonlines.jsonl
+            UTTypeDescription: JSON Lines
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [jsonl]
+              public.mime-type: [application/jsonl]
+          # Text formats macOS does not know, so that Quick Look shows them as plain text.
+          - UTTypeIdentifier: app.simpla.md.text-file
+            UTTypeDescription: Text File
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension:
+                # configuration
+                [conf, cnf, env, properties, props, editorconfig, desktop, inf, reg, lock, list, rules,
+                 service, timer, socket, nginx, vhost, htaccess, ovpn, json5, jsonc, hjson, ron, kdl, dhall,
+                 hcl, tf, tfvars, nix, cmake, gradle, mod, sum,
+                 gitignore, gitattributes, gitconfig, gitmodules, dockerignore, npmrc, nvmrc, zshrc, bashrc,
+                 # .env.local, .env.example, config.tmpl
+                 local, dist, sample, example, tmpl, j2,
+                 # source and markup
+                 rs, go, lua, kt, jsx, vue, svelte, graphql, gql, tex, rst, adoc, org, po]
+    dependencies:
+      - { package: cmark, product: cmark-gfm }
+      - { package: cmark, product: cmark-gfm-extensions }
+      - target: SimplaMDQuickLook
+  SimplaMDQuickLook:
+    type: app-extension
+    platform: macOS
+    sources: [QuickLook, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.simpla.md.quicklook
+    entitlements:
+      path: QuickLook/QuickLook.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # Quick Look grants access to the previewed file only; images next to it need this.
+        # LocalFile serves nothing but images to the page. Not allowed in the App Store.
+        com.apple.security.temporary-exception.files.absolute-path.read-only: [/]
+        # WKWebView needs this inside the sandbox, even for local HTML.
+        com.apple.security.network.client: true
+    info:
+      path: QuickLook/Info.plist
+      properties:
+        CFBundleDisplayName: Simpla MD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
+          NSExtensionAttributes:
+            QLIsDataBasedPreview: false
+            QLSupportsSearchableItems: false
+            QLSupportedContentTypes:
+              - net.daringfireball.markdown
+              - net.ia.markdown
+              - public.markdown
+              # Text types macOS declares but has no preview for.
+              - public.toml
+              - public.yaml
+              - public.ndjson
+              # Files without an extension: .env, .gitignore, Dockerfile.
+              - public.data
+    dependencies:
+      - { package: cmark, product: cmark-gfm }
+      - { package: cmark, product: cmark-gfm-extensions }
+  SimplaMDTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Shared, App/FileWatcher.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.simpla.md.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - { package: cmark, product: cmark-gfm }
+      - { package: cmark, product: cmark-gfm-extensions }
+schemes:
+  SimplaMD:
+    build: { targets: { SimplaMD: all } }
+    run: { config: Debug }
+    test: { targets: [SimplaMDTests] }
