@@ -16,7 +16,14 @@ enum MarkdownRenderer {
         html += parse(body, options: options) { document, extensions in
             cmark_render_html(document, options, extensions)
         }
-        return addHeadingIDs(html)
+        return addHeadingIDs(neutralizeHeadTags(html))
+    }
+
+    /// `<link rel=preconnect>` and `dns-prefetch` contact a server despite the CSP; `<meta>` and `<base>`
+    /// can change how the page behaves. Escaped the same way cmark's tagfilter escapes `<script>`.
+    private static func neutralizeHeadTags(_ html: String) -> String {
+        html.replacingOccurrences(of: #"<(?=/?(?:link|meta|base)(?:[\s/>]|$))"#, with: "&lt;",
+                                  options: [.regularExpression, .caseInsensitive])
     }
 
     static func plainText(_ source: String) -> String {
@@ -31,6 +38,7 @@ enum MarkdownRenderer {
         return """
         <!DOCTYPE html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src \(LocalFile.scheme): data:\(remote); style-src 'unsafe-inline'">
+        <meta http-equiv="x-dns-prefetch-control" content="off">
         <meta name="color-scheme" content="light dark">
         <style>\(css)</style></head><body><article>\(htmlBody(source))</article></body></html>
         """

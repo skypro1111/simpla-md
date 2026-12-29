@@ -59,14 +59,25 @@ final class MarkdownWebView: WKWebView, WKNavigationDelegate {
 
     private func open(_ url: URL) {
         if let file = LocalFile.fileURL(from: url) {
-            // Never launch arbitrary files from a document: Markdown opens, the rest is shown in Finder.
-            if ["md", "markdown", "mdown", "mkd"].contains(file.pathExtension.lowercased()) {
-                NSWorkspace.shared.open(file)
+            // Never launch arbitrary files from a document: Markdown opens here, the rest is shown in Finder.
+            if let markdown = Self.markdownFile(file),
+               let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "app.simpla.md") {
+                NSWorkspace.shared.open([markdown], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
             } else {
                 NSWorkspace.shared.activateFileViewerSelecting([file])
             }
         } else if ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// The real file behind a link, if it is a regular Markdown file. A symlink named `notes.md`
+    /// can point at an app, so the check is made on what it resolves to.
+    static func markdownFile(_ url: URL) -> URL? {
+        let file = url.resolvingSymlinksInPath()
+        guard ["md", "markdown", "mdown", "mkd"].contains(file.pathExtension.lowercased()),
+              (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        else { return nil }
+        return file
     }
 }
